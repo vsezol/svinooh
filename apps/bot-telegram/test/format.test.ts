@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { describe, test } from 'node:test';
 import type { AlertEvent, AlertItem } from '@svinooh/shared';
-import { formatAlert, rebalanceButtons } from '../src/format';
+import { formatAlert } from '../src/format';
 
 const WEB = 'https://svinooh.com';
 
@@ -39,41 +39,10 @@ const keyboard = (made: { markup: unknown }) =>
   (made.markup as { inline_keyboard: Array<Array<{ text: string; url: string }>> }).inline_keyboard;
 
 describe('APositionThatLeftItsRange', () => {
-  test('comes with a second button that asks the assistant to rebalance it', () => {
-    const rows = keyboard(formatAlert(event(out), WEB));
-    assert.equal(rows.length, 2);
-    assert.equal(rows[0][0].text, 'Open portfolio →');
-    assert.equal(rows[1][0].text, 'Rebalance with AI →');
-  });
-
-  test('the button opens the portfolio\'s assistant with the question in the link', () => {
-    const [[button]] = rebalanceButtons(event(out), WEB);
-    const link = new URL(button.url);
-    assert.equal(link.pathname, '/p/vivid-cozy-stork');
-    assert.equal(link.searchParams.get('tab'), 'agent');
-    assert.equal(
-      link.searchParams.get('q'),
-      'Rebalance my Meteora SOL/USDC position that went out of range (75.05 - 110.42 USDC per SOL): ' +
-        'close it and place it again around the current price, keeping its width.',
-    );
-  });
-
-  test('the link never carries an address', () => {
-    const [[button]] = rebalanceButtons(event(out), WEB);
-    assert.ok(!button.url.includes('HAa5iX'));
-  });
-
-  test('coming back into range, or a protocol the assistant cannot rebalance, gets no button', () => {
-    assert.deepEqual(rebalanceButtons(event({ ...out, direction: 'recovered' }), WEB), []);
-    assert.deepEqual(rebalanceButtons(event({ ...out, platform: 'Orca' }), WEB), []);
-    assert.deepEqual(rebalanceButtons(event({ ...out, band: null }), WEB), []);
-  });
-
-  test('two positions out at once are each named, and a flood is capped', () => {
-    const other = { ...out, band: { ...band, pair: 'JUP/SOL' }, position: 'JUP/SOL' };
-    const rows = rebalanceButtons(event(out, other, out, out), WEB);
-    assert.equal(rows.length, 3);
-    assert.equal(rows[1][0].text, 'Rebalance JUP/SOL with AI →');
+  test('comes with one button, and it opens the portfolio', () => {
+    assert.deepEqual(keyboard(formatAlert(event(out), WEB)), [
+      [{ text: 'Open portfolio →', url: 'https://svinooh.com/p/vivid-cozy-stork' }],
+    ]);
   });
 });
 

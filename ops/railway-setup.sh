@@ -99,6 +99,13 @@ add_db postgres
 add_db redis
 
 echo "== observability =="
+# OFF in production since 2026-12-07, along with the agent: prometheus, grafana
+# and agent keep their service, variables and volumes, but have no running
+# deployment and no repo attached, so a push to main does not start them.
+# To bring one back, reconnect vsezol/svinooh@main to it. mcp reads
+# PORTFOLIO_API_URL and EARN_API_URL from the agent service's variables, so the
+# agent service must not be deleted. The agent's screens come back with
+# AGENT_ENABLED in apps/web/src/lib/agent.ts.
 # Go sizes its runtime from the cores it sees (GOMAXPROCS was 48 on both Loki and
 # Prometheus), so each Go service gets GOMAXPROCS and a soft memory ceiling.
 #

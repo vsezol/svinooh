@@ -205,6 +205,13 @@ function downsample<T>(points: T[], max: number): T[] {
   return out;
 }
 
+interface AddressReading {
+  t: number;
+  v: number;
+  claimable: number | null;
+  debt: number | null;
+}
+
 interface Sample {
   t: number;
   usd: number;
@@ -1024,40 +1031,19 @@ export class PortfolioService {
   ): Promise<HistoryPointDto[]> {
     if (!pairs.length) return [];
     const since = laterOf(windowStart(range), notBefore);
-    const snaps = await this.prisma.addressSnapshot.findMany({
-      where: {
-        OR: pairs.map((p) => ({ chain: p.chain, address: p.address })),
-        ...(since ? { createdAt: { gte: since } } : {}),
-      },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        chain: true,
-        address: true,
-        createdAt: true,
-        totalUsd: true,
-        claimableUsd: true,
-        debtUsd: true,
-      },
-    });
-    if (!snaps.length) return [];
-
-    // group snapshots by address (already sorted by time) and smooth each one —
-    // removing short-lived glitch dips that recover on their own
-    const byAddress = new Map<
-      string,
-      Array<{ t: number; v: number; claimable: number | null; debt: number | null }>
-    >();
-    for (const s of snaps) {
-      const key = `${s.chain}:${s.address}`;
-      const arr = byAddress.get(key) ?? [];
-      arr.push({
-        t: s.createdAt.getTime(),
-        v: s.totalUsd,
-        claimable: s.claimableUsd,
-        debt: s.debtUsd,
-      });
-      byAddress.set(key, arr);
+    const byAddress = new Map<string, AddressReading[]>();
+    for (const { chain, address } of pairs) {
+      const readings = await this.prisma.$queryRaw<AddressReading[]>(Prisma.sql`
+        SELECT (extract(epoch FROM "createdAt") * 1000)::float8 AS t,
+               "totalUsd" AS v, "claimableUsd" AS claimable, "debtUsd" AS debt
+        FROM "AddressSnapshot"
+        WHERE "chain" = ${chain} AND "address" = ${address}
+          ${since ? Prisma.sql`AND "createdAt" >= ${since}` : Prisma.empty}
+        ORDER BY "createdAt" ASC
+      `);
+      if (readings.length) byAddress.set(`${chain}:${address}`, readings);
     }
+    if (!byAddress.size) return [];
 
     // What each wallet was worth just before the window opened. Two jobs: it
     // tells the smoothing what level the series arrives at, and it stands in
@@ -1160,12 +1146,14 @@ export class PortfolioService {
     const wanted = Prisma.join(pairs.map((p) => Prisma.sql`(${p.chain}, ${p.address})`));
     const rows = await this.prisma.$queryRaw<Array<{ chain: string; address: string; totalUsd: number }>>(
       Prisma.sql`
-        SELECT "chain", "address", "totalUsd" FROM (
-          SELECT "chain", "address", "totalUsd",
-                 row_number() OVER (PARTITION BY "chain", "address" ORDER BY "createdAt" DESC) AS rn
-          FROM "AddressSnapshot"
-          WHERE ("chain", "address") IN (${wanted}) AND "createdAt" < ${before}
-        ) recent WHERE rn <= ${LEVEL_SAMPLES}
+        SELECT wanted."chain", wanted."address", recent."totalUsd"
+        FROM (VALUES ${wanted}) AS wanted("chain", "address")
+        CROSS JOIN LATERAL (
+          SELECT "totalUsd" FROM "AddressSnapshot" s
+          WHERE s."chain" = wanted."chain" AND s."address" = wanted."address" AND s."createdAt" < ${before}
+          ORDER BY s."createdAt" DESC
+          LIMIT ${LEVEL_SAMPLES}
+        ) recent
       `,
     );
     const levels = new Map<string, number>();
@@ -1368,10 +1356,14 @@ export class PortfolioService {
     const rows = await this.prisma.$queryRaw<
       Array<PoolReading & { chain: string; address: string; key: string }>
     >(Prisma.sql`
-      SELECT DISTINCT ON ("chain", "address", "key") "chain", "address", "key", "createdAt", "valueUsd", "tokens"
-      FROM "PositionSnapshot"
-      WHERE ("chain", "address", "key") IN (${Prisma.join(wanted)})
-      ORDER BY "chain", "address", "key", "createdAt" ASC
+      SELECT wanted."chain", wanted."address", wanted."key", first."createdAt", first."valueUsd", first."tokens"
+      FROM (VALUES ${Prisma.join(wanted)}) AS wanted("chain", "address", "key")
+      CROSS JOIN LATERAL (
+        SELECT "createdAt", "valueUsd", "tokens" FROM "PositionSnapshot" s
+        WHERE s."chain" = wanted."chain" AND s."address" = wanted."address" AND s."key" = wanted."key"
+        ORDER BY s."createdAt" ASC
+        LIMIT 1
+      ) first
     `);
     return new Map(rows.map((row) => [`${row.chain}:${row.address}:${row.key}`, row]));
   }
