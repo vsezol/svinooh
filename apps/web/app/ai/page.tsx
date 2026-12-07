@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { ToPortfolio } from '../../src/components/ToPortfolio';
 import { AGENT_ENABLED } from '../../src/lib/agent';
 import { AgentPage } from '../../src/screens/AgentPage';
 
@@ -13,9 +13,10 @@ export const metadata: Metadata = {
   description:
     'One agent that reads every position across 50+ chains and tells you what matters. Ask about a wallet, a pool or a health factor — no account needed to start.',
   alternates: { canonical: '/ai' },
+  robots: AGENT_ENABLED ? undefined : { index: false },
 };
 
 export default function Ai() {
-  if (!AGENT_ENABLED) redirect('/');
+  if (!AGENT_ENABLED) return <ToPortfolio />;
   return <AgentPage />;
 }

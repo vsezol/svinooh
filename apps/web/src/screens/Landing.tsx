@@ -9,7 +9,6 @@ import { AnimatedUsd } from '../components/AnimatedUsd';
 import { AuthModal } from '../components/AuthModal';
 import { ChainMarquee } from '../components/ChainMarquee';
 import { HeroComposer, type HeroComposerHandle } from '../components/marketing/HeroComposer';
-import { WalletSearch } from '../components/marketing/WalletSearch';
 import { YieldReplay } from '../components/marketing/YieldReplay';
 import { Logo } from '../components/Logo';
 import { Button, ButtonLink, Card } from '../ui';
@@ -94,6 +93,8 @@ const LEDE = {
 export function Landing({ preloaded: fromServer }: { preloaded?: LandingData } = {}) {
   const { me, logout } = useAuth();
   const router = useRouter();
+  const signedInHref = me ? `/p/${me.portfolioSlug}` : null;
+  const appHref = AGENT_ENABLED ? '/ai' : signedInHref;
 
   // The server rendered this page with data already in it; starting from the
   // same data is what makes hydration silent instead of a second first paint.
@@ -103,10 +104,6 @@ export function Landing({ preloaded: fromServer }: { preloaded?: LandingData } =
   const [pubs, setPubs] = useState<PublicPortfolioDto[]>(preloaded.pubs);
   const [demo, setDemo] = useState<PortfolioDto | null>(preloaded.demo);
   const [demoHistory, setDemoHistory] = useState(preloaded.history);
-  useEffect(() => {
-    if (me) router.replace(`/p/${me.portfolioSlug}`);
-  }, [me, router]);
-
   /** Set for the length of the hand-off: the page lifts and the chat arrives. */
   const [leaving, setLeaving] = useState(false);
   const composer = useRef<HeroComposerHandle | null>(null);
@@ -148,13 +145,17 @@ export function Landing({ preloaded: fromServer }: { preloaded?: LandingData } =
   /** The page lifts and fades, and the chat takes the screen behind it. */
   const leave = () => {
     if (leaving) return;
+    if (!appHref) {
+      setAuthOpen(true);
+      return;
+    }
     setLeaving(true);
-    window.setTimeout(() => router.push('/ai'), LEAVE_MS);
+    window.setTimeout(() => router.push(appHref), LEAVE_MS);
   };
 
   const send = (text: string) => {
     if (leaving) return;
-    parkQuestion(text);
+    if (AGENT_ENABLED) parkQuestion(text);
     track('landing_asked', {});
     leave();
   };
@@ -232,7 +233,7 @@ export function Landing({ preloaded: fromServer }: { preloaded?: LandingData } =
               there is no app to open; signed in there is nothing to sign into. */}
           {me ? (
             <>
-              <ButtonLink size="sm" href={`/p/${me.portfolioSlug}`}>
+              <ButtonLink size="sm" href={appHref ?? '/'}>
                 Open app
               </ButtonLink>
               <AccountMenu
@@ -255,36 +256,17 @@ export function Landing({ preloaded: fromServer }: { preloaded?: LandingData } =
       {/* The landmark takes no part in the layout: display contents hands its
           children straight to the flex column above */}
       <main style={{ display: 'contents' }}>
-        {AGENT_ENABLED ? (
-          <>
-            <div className="shell" style={{ paddingTop: 'clamp(30px,5vw,64px)', textAlign: 'center' }}>
-              <h1 style={{ margin: 0, fontWeight: 'var(--fw-heavy)', fontSize: 'clamp(32px,6vw,64px)', letterSpacing: '-0.045em', lineHeight: 1.04 }}>
-                Your <span style={{ color: 'var(--acc-text)' }}>DeFi-Copilot</span>
-              </h1>
-              <p style={{ maxWidth: 540, margin: '16px auto 0', fontSize: 'clamp(14px,1.5vw,16px)', lineHeight: 1.6, color: 'var(--mut)', textWrap: 'pretty' }}>
-                One agent that reads every position across 50+ chains, tells you what matters — and soon
-                moves the money with your signature.
-              </p>
-            </div>
+        <div className="shell" style={{ paddingTop: 'clamp(30px,5vw,64px)', textAlign: 'center' }}>
+          <h1 style={{ margin: 0, fontWeight: 'var(--fw-heavy)', fontSize: 'clamp(32px,6vw,64px)', letterSpacing: '-0.045em', lineHeight: 1.04 }}>
+            Your <span style={{ color: 'var(--acc-text)' }}>DeFi-Copilot</span>
+          </h1>
+          <p style={{ maxWidth: 540, margin: '16px auto 0', fontSize: 'clamp(14px,1.5vw,16px)', lineHeight: 1.6, color: 'var(--mut)', textWrap: 'pretty' }}>
+            One agent that reads every position across 50+ chains, tells you what matters — and soon
+            moves the money with your signature.
+          </p>
+        </div>
 
-            <HeroComposer onSend={send} handle={composer} />
-          </>
-        ) : (
-          <div className="shell" style={{ paddingTop: 'clamp(30px,5vw,64px)', textAlign: 'center' }}>
-            <h1 style={{ margin: 0, fontWeight: 'var(--fw-heavy)', fontSize: 'clamp(32px,6vw,64px)', letterSpacing: '-0.045em', lineHeight: 1.04 }}>
-              Every DeFi position.
-              <br />
-              <span style={{ color: 'var(--acc-text)' }}>No exceptions.</span>
-            </h1>
-            <p style={{ maxWidth: 540, margin: '16px auto 0', fontSize: 'clamp(14px,1.5vw,16px)', lineHeight: 1.6, color: 'var(--mut)', textWrap: 'pretty' }}>
-              Tokens, LP, staking, lending, farming — the DeFi positions other trackers miss, counted at
-              full value.
-            </p>
-            <div style={{ maxWidth: 520, margin: '0 auto', padding: 'clamp(22px,3.5vw,34px) 0' }}>
-              <WalletSearch />
-            </div>
-          </div>
-        )}
+        <HeroComposer onSend={send} handle={composer} />
 
         <ChainMarquee />
 
@@ -293,9 +275,9 @@ export function Landing({ preloaded: fromServer }: { preloaded?: LandingData } =
           <div>
             <SectionEyebrow>PORTFOLIO</SectionEyebrow>
             <div style={{ ...HEADLINE, marginTop: 14 }}>
-              {AGENT_ENABLED ? 'Every DeFi position.' : 'All your wallets.'}
+              Every DeFi position.
               <br />
-              <span style={{ color: 'var(--acc-text)' }}>{AGENT_ENABLED ? 'No exceptions.' : 'One portfolio.'}</span>
+              <span style={{ color: 'var(--acc-text)' }}>No exceptions.</span>
             </div>
             <p style={LEDE}>LP, lending, staking, farming. Every wallet, one link.</p>
           </div>
@@ -355,49 +337,47 @@ export function Landing({ preloaded: fromServer }: { preloaded?: LandingData } =
 
         {/* The other square of the checkerboard: the card leads on a desktop,
             the text still comes first in the markup — see .sv-l-split. */}
-        {AGENT_ENABLED ? (
-          <div className="shell sv-l-split" data-lead="card" style={SECTION}>
-            <div>
-              <SectionEyebrow>ON-CHAIN INSIGHTS</SectionEyebrow>
-              <div style={{ ...HEADLINE, marginTop: 14 }}>
-                It reads the whole chain,
-                <br />
-                not just your wallets.
-              </div>
-              <p style={LEDE}>Where yield is moving. What the best LPs do differently.</p>
-              {/* A question, phrased as one, that goes where every other question
-                  on this page goes. */}
-              <button
-                type="button"
-                onClick={() => send('where are the best LPs putting USDC?')}
-                className="mono"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 9,
-                  marginTop: 22,
-                  height: 40,
-                  padding: '0 8px 0 16px',
-                  borderRadius: 'var(--r-full)',
-                  border: '1px solid var(--line2)',
-                  background: 'transparent',
-                  color: 'var(--text)',
-                  fontSize: 'var(--fs-note)',
-                  textAlign: 'left',
-                  transition: 'border-color .2s',
-                }}
-              >
-                where are the best LPs putting USDC?
-                <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--acc)', color: 'var(--acc-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" {...ARROW} aria-hidden="true">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
-                </span>
-              </button>
+        <div className="shell sv-l-split" data-lead="card" style={SECTION}>
+          <div>
+            <SectionEyebrow>ON-CHAIN INSIGHTS</SectionEyebrow>
+            <div style={{ ...HEADLINE, marginTop: 14 }}>
+              It reads the whole chain,
+              <br />
+              not just your wallets.
             </div>
-            <YieldReplay />
+            <p style={LEDE}>Where yield is moving. What the best LPs do differently.</p>
+            {/* A question, phrased as one, that goes where every other question
+                on this page goes. */}
+            <button
+              type="button"
+              onClick={() => send('where are the best LPs putting USDC?')}
+              className="mono"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 9,
+                marginTop: 22,
+                height: 40,
+                padding: '0 8px 0 16px',
+                borderRadius: 'var(--r-full)',
+                border: '1px solid var(--line2)',
+                background: 'transparent',
+                color: 'var(--text)',
+                fontSize: 'var(--fs-note)',
+                textAlign: 'left',
+                transition: 'border-color .2s',
+              }}
+            >
+              where are the best LPs putting USDC?
+              <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--acc)', color: 'var(--acc-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <svg width="13" height="13" viewBox="0 0 24 24" {...ARROW} aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </button>
           </div>
-        ) : null}
+          <YieldReplay />
+        </div>
 
         {/* Who is already here. Real, public, and sorted by what they hold. */}
         <div className="shell" style={SECTION}>
@@ -471,20 +451,20 @@ export function Landing({ preloaded: fromServer }: { preloaded?: LandingData } =
             <div style={{ position: 'absolute', inset: '-40%', background: 'radial-gradient(ellipse at 50% 130%, var(--acc-soft), transparent 60%)', pointerEvents: 'none' }} />
             <div style={{ position: 'relative' }}>
               <div style={{ fontWeight: 'var(--fw-heavy)', fontSize: 'clamp(22px,4vw,34px)', letterSpacing: '-0.03em' }}>
-                {AGENT_ENABLED ? 'Compound your DeFi with AI.' : 'Every chain. One link.'}
+                Compound your DeFi with AI.
               </div>
               <div
                 className="mono"
                 style={{ fontSize: 'var(--fs-tag)', letterSpacing: '0.14em', color: 'var(--mut)', marginTop: 14, display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}
               >
-                <span>{AGENT_ENABLED ? 'AI INSIGHTS' : '50+ NETWORKS'}</span>
+                <span>AI INSIGHTS</span>
                 <span style={{ color: 'var(--line2)' }}>·</span>
-                <span>{AGENT_ENABLED ? 'ONE CHAT' : 'PRIVATE BY DEFAULT'}</span>
+                <span>ONE CHAT</span>
                 <span style={{ color: 'var(--line2)' }}>·</span>
-                <span>{AGENT_ENABLED ? 'YOUR KEYS' : 'NO KEYS'}</span>
+                <span>YOUR KEYS</span>
               </div>
-              <Button size="lg" style={{ marginTop: 22 }} onClick={AGENT_ENABLED ? openChat : () => setAuthOpen(true)}>
-                {AGENT_ENABLED ? 'Ask the agent' : 'Create portfolio'}
+              <Button size="lg" style={{ marginTop: 22 }} onClick={openChat}>
+                Ask the agent
               </Button>
             </div>
           </div>
