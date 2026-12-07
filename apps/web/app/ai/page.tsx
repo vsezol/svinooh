@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { AGENT_ENABLED } from '../../src/lib/agent';
 import { AgentPage } from '../../src/screens/AgentPage';
 
 /**
@@ -14,5 +16,6 @@ export const metadata: Metadata = {
 };
 
 export default function Ai() {
+  if (!AGENT_ENABLED) redirect('/');
   return <AgentPage />;
 }

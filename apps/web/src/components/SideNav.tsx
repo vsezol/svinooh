@@ -179,18 +179,19 @@ export function SideNav({ tab, onTab, isAdmin, chat }: Props) {
             tabsFor, where that order is decided. They are two drawings of one
             navigation, and a reader moving between a phone and a desktop
             should not have to re-learn where things are. */}
-        <button
-          type="button"
-          className="nav-item"
-          disabled={!AGENT_ENABLED}
-          onClick={() => onTab('agent')}
-          title={AGENT_ENABLED ? 'AI agent' : 'AI agent — soon'}
-          aria-current={AGENT_ENABLED && tab === 'agent' ? 'page' : undefined}
-          style={navItem(AGENT_ENABLED && tab === 'agent', !AGENT_ENABLED, narrow)}
-        >
-          <SparkIcon size={16} />
-          {label('AI agent')}
-        </button>
+        {AGENT_ENABLED ? (
+          <button
+            type="button"
+            className="nav-item"
+            onClick={() => onTab('agent')}
+            title="AI agent"
+            aria-current={tab === 'agent' ? 'page' : undefined}
+            style={navItem(tab === 'agent', false, narrow)}
+          >
+            <SparkIcon size={16} />
+            {label('AI agent')}
+          </button>
+        ) : null}
         <button
           type="button"
           className="nav-item"

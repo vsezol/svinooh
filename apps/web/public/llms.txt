@@ -19,7 +19,7 @@ Key facts:
 - Portfolios are private by default. Owners can share one by link or list it
   publicly; nothing about the owner is ever shown.
 - Free to use. svinooh Pro is the paid tier: higher limits on portfolios,
-  wallets, history, alerts and AI, prepaid by the month.
+  wallets, history and alerts, prepaid by the month.
 
 ## Pages
 

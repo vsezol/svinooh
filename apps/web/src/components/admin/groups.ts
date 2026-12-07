@@ -1,4 +1,5 @@
 import type { SettingDto } from '@svinooh/shared';
+import { AGENT_ENABLED } from '../../lib/agent';
 
 export interface SettingGroup {
   key: string;
@@ -19,7 +20,8 @@ const NAMED = [
   { key: 'agent', label: 'AI agent: which models, and how much they may spend' },
 ];
 
-export function groupSettings(specs: SettingDto[]): SettingGroup[] {
+export function groupSettings(all: SettingDto[]): SettingGroup[] {
+  const specs = AGENT_ENABLED ? all : all.filter((s) => s.group !== 'agent');
   const named = new Set(NAMED.map((g) => g.key));
   return [
     ...NAMED.map((g) => ({ ...g, specs: specs.filter((s) => s.group === g.key) })),

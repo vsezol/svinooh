@@ -12,7 +12,7 @@
  * the other hides. Deliberately not an env var: it is a decision about what is
  * finished, and it changes in a commit somebody can point at.
  */
-export const AGENT_ENABLED = true;
+export const AGENT_ENABLED: boolean = false;
 
 /**
  * The agent API — where questions go.

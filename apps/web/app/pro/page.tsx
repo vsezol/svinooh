@@ -6,7 +6,7 @@ const API = (process.env.NEXT_PUBLIC_API_URL || process.env.DEV_API || '').repla
 
 const TITLE = 'Svinooh.Pro';
 const DESCRIPTION =
-  'The paid tier of svinooh: higher limits on portfolios, wallets, history, alerts and AI — prepaid by the month.';
+  'The paid tier of svinooh: higher limits on portfolios, wallets, history and alerts — prepaid by the month.';
 
 export const metadata: Metadata = {
   title: TITLE,

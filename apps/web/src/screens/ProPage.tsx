@@ -8,6 +8,7 @@ import { Logo } from '../components/Logo';
 import { SiteFooter } from '../components/SiteFooter';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { Button, ButtonLink } from '../ui';
+import { AGENT_ENABLED } from '../lib/agent';
 import { track } from '../lib/analytics';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -382,7 +383,9 @@ export function ProPage({ preloaded }: { preloaded: ProOfferDto | null }) {
         { label: 'WALLETS / PORTFOLIO', pro: 'Unlimited', free: `${offer.limits.freeWalletsPerPortfolio}`, soon: false },
         { label: 'CHART HISTORY', pro: 'All of it', free: `${offer.limits.freeHistoryDays} days`, soon: false },
         { label: 'TELEGRAM ALERTS', pro: 'Unlimited', free: `first ${offer.limits.freeAlerts}`, soon: false },
-        { label: 'AGENT QUESTIONS', pro: 'Unlimited', free: `${offer.limits.freeAiPerDay} a day`, soon: true },
+        ...(AGENT_ENABLED
+          ? [{ label: 'AGENT QUESTIONS', pro: 'Unlimited', free: `${offer.limits.freeAiPerDay} a day`, soon: true }]
+          : []),
       ]
     : [];
 
