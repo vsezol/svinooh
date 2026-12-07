@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { ToPortfolio } from '../../../../src/components/ToPortfolio';
 import { AGENT_ENABLED } from '../../../../src/lib/agent';
 import { AgentPage } from '../../../../src/screens/AgentPage';
 
@@ -20,7 +20,7 @@ import { AgentPage } from '../../../../src/screens/AgentPage';
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function Conversation({ params }: { params: Promise<{ id: string }> }) {
-  if (!AGENT_ENABLED) redirect('/');
+  if (!AGENT_ENABLED) return <ToPortfolio />;
   const { id } = await params;
   return <AgentPage conversationId={id} />;
 }
