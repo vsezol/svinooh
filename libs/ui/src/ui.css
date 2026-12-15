@@ -845,7 +845,7 @@ button.ui-tag[data-variant='soft']:not(:disabled):hover {
 }
 
 .ui-chart-mark[data-bare] {
-  top: calc(66% - 18px);
+  top: calc(66% - 14px);
 }
 
 .ui-chart-mark::after {
@@ -857,9 +857,11 @@ button.ui-tag[data-variant='soft']:not(:disabled):hover {
 .ui-chart-mark > span {
   flex: none;
   display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
+  place-content: center;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  padding-bottom: 2px;
   border: 1px solid var(--mut);
   border-radius: var(--r-full);
   background: var(--surf);
