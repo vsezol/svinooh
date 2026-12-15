@@ -38,14 +38,20 @@ export function seriesOf(
   return { values, times };
 }
 
-/** The three lines one request answers with, for one scope and one period */
+/** What one request answers with, for one scope and one period */
 export interface History {
   total: Series;
   claimable: Series;
+  claimed: Series;
   debt: Series;
 }
 
-export const EMPTY_HISTORY: History = { total: EMPTY_SERIES, claimable: EMPTY_SERIES, debt: EMPTY_SERIES };
+export const EMPTY_HISTORY: History = {
+  total: EMPTY_SERIES,
+  claimable: EMPTY_SERIES,
+  claimed: EMPTY_SERIES,
+  debt: EMPTY_SERIES,
+};
 
 /**
  * Every period that has been fetched, for as long as the tab is open.
@@ -132,6 +138,7 @@ export function loadHistory(
       const data: History = {
         total: seriesOf(h.points, (p) => p.usd),
         claimable: seriesOf(h.points, (p) => p.claimableUsd),
+        claimed: seriesOf(h.points, (p) => p.claimedUsd),
         debt: seriesOf(h.points, (p) => p.debtUsd),
       };
       keep(key, { stamp, data });

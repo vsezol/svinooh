@@ -986,6 +986,7 @@ export function PortfolioPage({ slug: routeSlug }: { slug: string }) {
                 rewards={rewards}
                 debt={debt}
                 claimableSeries={history?.data.claimable ?? EMPTY_HISTORY.claimable}
+                claimedSeries={history?.data.claimed ?? EMPTY_HISTORY.claimed}
                 debtSeries={history?.data.debt ?? EMPTY_HISTORY.debt}
                 period={drawn}
               />

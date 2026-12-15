@@ -1,7 +1,10 @@
+import { useMemo, useState } from 'react';
 import type { HistoryRange } from '@svinooh/shared';
 import type { DebtTotals, RewardsTotals } from '../lib/blocks';
 import { fmtUsd } from '../lib/format';
 import type { Series } from '../lib/history';
+import { claimTimes, rewardsEarned, type TimeWindow } from '../lib/rewards-earned';
+import { InfoTip, Tag } from '../ui';
 import { AreaChart } from './AreaChart';
 
 /**
@@ -10,7 +13,7 @@ import { AreaChart } from './AreaChart';
  * edge to edge behind the figure: the period buttons up there drive all three,
  * and the gestures are the same — drag to scroll, shift-drag or two fingers to
  * measure, hover to read a value. The text floats above the chart and lets
- * every pointer through, so the whole card is chart.
+ * pointers through everywhere but the info mark, so the card is chart.
  *
  * A line only appears once there is one. Both have only been recorded since the
  * release that started recording them, so a portfolio scanned before that has
@@ -20,19 +23,43 @@ export function MetricCards({
   rewards,
   debt,
   claimableSeries,
+  claimedSeries,
   debtSeries,
   period,
 }: {
   rewards: RewardsTotals;
   debt: DebtTotals;
   claimableSeries: Series;
+  claimedSeries: Series;
   debtSeries: Series;
   period: HistoryRange;
 }) {
+  const [shownWindow, setShownWindow] = useState<TimeWindow | null>(null);
+  const claims = useMemo(() => claimTimes(claimedSeries), [claimedSeries]);
+  const earned = shownWindow && rewardsEarned(claimableSeries, claimedSeries, period, shownWindow);
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 12, marginTop: 20 }}>
-      <Card label="CLAIMABLE" series={claimableSeries} period={period} tone="accent">
-        <Figure value={fmtUsd(rewards.total)} accent />
+      <Card
+        label="CLAIMABLE"
+        series={claimableSeries}
+        period={period}
+        tone="accent"
+        marks={claims}
+        onWindow={setShownWindow}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            columnGap: 'var(--sp-4)',
+          }}
+        >
+          <Figure value={fmtUsd(rewards.total)} accent />
+          {earned === null ? null : <TotalEarned usd={earned} />}
+        </div>
         <Caption>
           {rewards.pools > 0 || rewards.other > 0
             ? [
@@ -53,17 +80,24 @@ export function MetricCards({
   );
 }
 
+const TOTAL_EARNED_HINT =
+  'Rewards earned over the period on the chart, including what was already claimed. A sharp drop is read as a claim and marked with a dashed line. This is an estimate.';
+
 function Card({
   label,
   series,
   period,
   tone,
+  marks,
+  onWindow,
   children,
 }: {
   label: string;
   series: Series;
   period: HistoryRange;
   tone: 'accent' | 'muted';
+  marks?: number[];
+  onWindow?: (window: TimeWindow) => void;
   children: React.ReactNode;
 }) {
   // Zero all the way across is not a line, it is an axis: a wallet that has
@@ -81,8 +115,17 @@ function Card({
       }}
     >
       {hasLine ? (
-        <div style={{ position: 'absolute', inset: 0 }}>
-          <AreaChart values={series.values} times={series.times} period={period} height="100%" bare tone={tone} />
+        <div style={{ position: 'absolute', inset: 0, isolation: 'isolate' }}>
+          <AreaChart
+            values={series.values}
+            times={series.times}
+            period={period}
+            height="100%"
+            bare
+            tone={tone}
+            marks={marks}
+            onWindow={onWindow}
+          />
         </div>
       ) : null}
       {/* Above the chart but transparent to it: the text is read, never hit.
@@ -112,6 +155,21 @@ function Figure({ value, accent }: { value: string; accent?: boolean }) {
       }}
     >
       {value}
+    </div>
+  );
+}
+
+function TotalEarned({ usd }: { usd: number }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-3)' }}>
+      <span style={{ fontSize: 'var(--fs-note)', color: 'var(--mut)' }}>Total</span>
+      <span className="mono" style={{ fontSize: 'var(--fs-body)', fontWeight: 'var(--fw-medium)' }}>
+        {fmtUsd(usd)}
+      </span>
+      <Tag size="xs">BETA</Tag>
+      <span style={{ display: 'inline-flex', pointerEvents: 'auto' }}>
+        <InfoTip label="How the total is counted" text={TOTAL_EARNED_HINT} />
+      </span>
     </div>
   );
 }

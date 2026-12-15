@@ -223,7 +223,7 @@ export function WalletRow({
                 {label}
               </span>
             )}
-            <Tag variant="outline" size="sm" style={{ height: 20, padding: '0 var(--sp-4)', flexShrink: 0 }}>
+            <Tag variant="outline" size="xs" style={{ flexShrink: 0 }}>
               {chain.label}
             </Tag>
           </div>

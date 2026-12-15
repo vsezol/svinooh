@@ -227,6 +227,11 @@ button.ui-tag:not(:disabled):hover,
   opacity: 0.5;
 }
 
+.ui-tag[data-size='xs'] {
+  height: 20px;
+  padding: 0 var(--sp-4);
+}
+
 .ui-tag[data-size='sm'] {
   height: 28px;
   padding: 0 var(--sp-5);

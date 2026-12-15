@@ -326,6 +326,7 @@ export interface HistoryPointDto {
    * nothing before we started counting.
    */
   claimableUsd: number | null;
+  claimedUsd: number | null;
   debtUsd: number | null;
 }
 
