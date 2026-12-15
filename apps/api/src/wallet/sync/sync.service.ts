@@ -8,6 +8,7 @@ import { PrismaService } from '@svinooh/db';
 import { AlertsCollector } from '../../alerts/collector.service';
 import { alertableStates } from './wallet-state';
 import { positionSnapshots } from './position-snapshots';
+import { isRewardClaim, RETURN_WINDOW_MS, rewardsCameBack } from './reward-claims';
 import { scanAddress } from '../scanners';
 import type { ScanPosition, ScanResult } from '@svinooh/shared';
 
@@ -140,11 +141,43 @@ export class SyncService {
     return schedule(holders.map((h) => h.portfolio), lastSyncedAt, new Date()).nextScanAt;
   }
 
+  private async rewardClaimWrites(
+    { chain, address }: Wallet,
+    claimableUsd: number,
+    now: Date,
+  ): Promise<Prisma.PrismaPromise<unknown>[]> {
+    const previous = await this.prisma.addressSnapshot.findFirst({
+      where: { chain, address, claimableUsd: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { claimableUsd: true },
+    });
+    const beforeUsd = previous?.claimableUsd ?? claimableUsd;
+
+    if (isRewardClaim(beforeUsd, claimableUsd)) {
+      const amountUsd = beforeUsd - claimableUsd;
+      return [
+        this.prisma.rewardClaim.create({
+          data: { chain, address, amountUsd, claimableBeforeUsd: beforeUsd, createdAt: now },
+        }),
+      ];
+    }
+    if (claimableUsd <= beforeUsd) return [];
+
+    const recent = await this.prisma.rewardClaim.findMany({
+      where: { chain, address, returnedAt: null, createdAt: { gte: new Date(now.getTime() - RETURN_WINDOW_MS) } },
+    });
+    return recent
+      .filter((claim) => rewardsCameBack(claim, beforeUsd, claimableUsd))
+      .map(({ id }) => this.prisma.rewardClaim.update({ where: { id }, data: { returnedAt: now } }));
+  }
+
   async applyResult(wallet: Wallet, result: ScanResult): Promise<void> {
     const now = new Date();
     // Decided from who has been looking, before the write, so the interval and
     // the reading land in the same transaction
     const nextScanAt = await this.nextScanFor(wallet.id, now);
+    const { claimableUsd, debtUsd } = accrued(result.positions);
+    const rewardClaimWrites = await this.rewardClaimWrites(wallet, claimableUsd, now);
     await this.prisma.$transaction([
       this.prisma.position.deleteMany({ where: { walletId: wallet.id } }),
       this.prisma.position.createMany({
@@ -201,10 +234,13 @@ export class SyncService {
           chain: wallet.chain,
           address: wallet.address,
           totalUsd: result.totalUsd,
-          ...accrued(result.positions),
+          claimableUsd,
+          debtUsd,
           breakdown: result.breakdown ?? undefined,
+          createdAt: now,
         },
       }),
+      ...rewardClaimWrites,
       this.prisma.positionSnapshot.createMany({
         data: positionSnapshots(wallet.chain, wallet.address, result.positions, now),
       }),

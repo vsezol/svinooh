@@ -61,7 +61,6 @@ interface Props {
   format?: (value: number) => string;
   lines?: ReadonlyArray<ChartLine>;
   marks?: number[];
-  onWindow?: (window: { from: number; to: number }) => void;
 }
 
 export interface ChartLine {
@@ -154,7 +153,6 @@ export function AreaChart({
   format,
   lines,
   marks,
-  onWindow,
 }: Props) {
   const multi = !!lines?.length;
   const values = multi ? lines[0].values : single;
@@ -447,13 +445,6 @@ export function AreaChart({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marksKey, fingerprint, period]);
-
-  const windowFrom = selection ? times[selection.fromIndex] : shown?.from;
-  const windowTo = selection ? times[selection.toIndex] : shown?.to;
-  useEffect(() => {
-    if (windowFrom != null && windowTo != null) onWindow?.({ from: windowFrom, to: windowTo });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [windowFrom, windowTo]);
 
   /**
    * Both gestures, on one event model.

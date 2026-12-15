@@ -1,5 +1,6 @@
 import type { HistoryDto, HistoryPointDto, HistoryRange } from '@svinooh/shared';
 import { api, whenNetworkIdle } from './api';
+import { WINDOW_MS } from './ranges';
 
 /** A line ready to be drawn: values and the moments they were read at */
 export interface Series {
@@ -36,6 +37,22 @@ export function seriesOf(
     times.push(new Date(points[i].t).getTime());
   }
   return { values, times };
+}
+
+export interface Change {
+  chg: number;
+  pct: number;
+  up: boolean;
+}
+
+export function periodChange({ values, times }: Series, period: HistoryRange): Change | null {
+  if (values.length < 2) return null;
+  const window = WINDOW_MS[period];
+  const opens = window === null ? -Infinity : times[times.length - 1] - window;
+  const at = times.findIndex((t) => t >= opens);
+  const first = values[at < 0 || at > values.length - 2 ? 0 : at];
+  const chg = values[values.length - 1] - first;
+  return { chg, pct: first ? (chg / first) * 100 : 0, up: chg >= 0 };
 }
 
 /** What one request answers with, for one scope and one period */

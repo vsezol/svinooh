@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { AnchoredMenu, IconButton, Switch } from '../ui';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnchoredMenu, IconButton, Switch, Tag } from '../ui';
 
 /**
  * Two rows and a knob on each — the shape everything else in the interface
@@ -13,35 +13,36 @@ const SLIDERS = (
   </svg>
 );
 
-const KEY = 'sv.chart.syncCursor';
 const WIDTH = 284; // enough for the switch's name on one line
 
 /**
- * Whether the charts on this page read the same instant, remembered per browser.
+ * A choice about how the charts are read, remembered per browser.
  *
  * Storage rather than the account: it is how somebody reads a chart, not
  * something about their portfolio, and the page is open to people who have no
  * account at all. Read on the client, because storage does not exist while the
- * page is being prepared — until then it is on, which is what a first visit
- * should get.
+ * page is being prepared — until then it is `initial`, which is what a first
+ * visit should get.
  */
-export function useSyncCursor(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(true);
+export function useChartSetting(name: string, initial: boolean): [boolean, (on: boolean) => void] {
+  const key = `sv.chart.${name}`;
+  const [on, setOn] = useState(initial);
 
   useEffect(() => {
     try {
-      setOn(localStorage.getItem(KEY) !== '0');
+      const stored = localStorage.getItem(key);
+      if (stored !== null) setOn(stored === '1');
     } catch {
       // A browser that refuses storage still gets the charts, just a forgetful page
     }
-  }, []);
+  }, [key]);
 
   return [
     on,
     (next: boolean) => {
       setOn(next);
       try {
-        localStorage.setItem(KEY, next ? '1' : '0');
+        localStorage.setItem(key, next ? '1' : '0');
       } catch {
         // as above
       }
@@ -52,16 +53,20 @@ export function useSyncCursor(): [boolean, (on: boolean) => void] {
 /**
  * How the charts behave, beside the periods that decide what they show.
  *
- * One switch today. It is behind a button rather than on the page because the
+ * It is behind a button rather than on the page because the
  * row it sits in is the one that answers "what am I looking at" — a period and
  * a scope — and a preference about reading is not that question.
  */
 export function ChartSettings({
   syncCursor,
   onSyncCursor,
+  cumulativeRewards,
+  onCumulativeRewards,
 }: {
   syncCursor: boolean;
   onSyncCursor: (on: boolean) => void;
+  cumulativeRewards: boolean;
+  onCumulativeRewards: (on: boolean) => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -87,18 +92,55 @@ export function ChartSettings({
         width={WIDTH}
         label="Chart settings"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px' }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 'var(--fs-body)', fontWeight: 'var(--fw-medium)' }}>
-              Sync cursor across charts
-            </div>
-            <div style={{ fontSize: 'var(--fs-micro)', color: 'var(--mut)', marginTop: 3, lineHeight: 1.5 }}>
-              Point at a moment on one chart and read it on all of them
-            </div>
-          </div>
-          <Switch on={syncCursor} onChange={onSyncCursor} label="Sync cursor across charts" />
-        </div>
+        <Setting
+          name="Sync cursor across charts"
+          note="Point at a moment on one chart and read it on all of them"
+          on={syncCursor}
+          onChange={onSyncCursor}
+        />
+        <Setting
+          name="Cumulative rewards"
+          badge={<Tag size="xs">BETA</Tag>}
+          note="Everything earned so far, claimed or not. An estimate: a sharp drop in rewards is read as a claim"
+          on={cumulativeRewards}
+          onChange={onCumulativeRewards}
+        />
       </AnchoredMenu>
+    </div>
+  );
+}
+
+function Setting({
+  name,
+  badge,
+  note,
+  on,
+  onChange,
+}: {
+  name: string;
+  badge?: ReactNode;
+  note: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px' }}>
+      <div style={{ flex: 1 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'var(--sp-3)',
+            fontSize: 'var(--fs-body)',
+            fontWeight: 'var(--fw-medium)',
+          }}
+        >
+          {name}
+          {badge}
+        </div>
+        <div style={{ fontSize: 'var(--fs-micro)', color: 'var(--mut)', marginTop: 3, lineHeight: 1.5 }}>{note}</div>
+      </div>
+      <Switch on={on} onChange={onChange} label={name} />
     </div>
   );
 }
