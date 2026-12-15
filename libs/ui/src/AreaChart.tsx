@@ -544,6 +544,8 @@ export function AreaChart({
       })()
     : null;
 
+  const isStacked = bare && range !== null;
+
   const own = hover && hover.index >= 0 && hover.index < values.length ? hover.index : null;
   /** Under this chart's own pointer, or under another chart's — the same reading either way */
   const hovered = own ?? followed;
@@ -611,9 +613,9 @@ export function AreaChart({
             pointerEvents: 'none',
             display: 'flex',
             flexWrap: 'wrap',
-            rowGap: 4,
-            alignItems: 'baseline',
-            gap: bare ? 7 : 9,
+            flexDirection: isStacked ? 'column-reverse' : 'row',
+            alignItems: isStacked ? 'flex-end' : 'baseline',
+            gap: isStacked ? 'var(--sp-1)' : bare ? 7 : 9,
             ...(bare ? { background: 'var(--surf)', padding: '2px 6px', borderRadius: 'var(--r-sm)' } : null),
           }}
         >
