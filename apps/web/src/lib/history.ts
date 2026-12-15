@@ -45,12 +45,16 @@ export interface Change {
   up: boolean;
 }
 
-export function periodChange({ values, times }: Series, period: HistoryRange): Change | null {
-  if (values.length < 2) return null;
+export function periodStart(times: number[], period: HistoryRange): number {
   const window = WINDOW_MS[period];
   const opens = window === null ? -Infinity : times[times.length - 1] - window;
   const at = times.findIndex((t) => t >= opens);
-  const first = values[at < 0 || at > values.length - 2 ? 0 : at];
+  return at < 0 || at > times.length - 2 ? 0 : at;
+}
+
+export function periodChange({ values, times }: Series, period: HistoryRange): Change | null {
+  if (values.length < 2) return null;
+  const first = values[periodStart(times, period)];
   const chg = values[values.length - 1] - first;
   return { chg, pct: first ? (chg / first) * 100 : 0, up: chg >= 0 };
 }

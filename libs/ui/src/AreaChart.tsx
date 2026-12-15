@@ -61,6 +61,7 @@ interface Props {
   format?: (value: number) => string;
   lines?: ReadonlyArray<ChartLine>;
   marks?: number[];
+  markLabel?: string;
 }
 
 export interface ChartLine {
@@ -153,6 +154,7 @@ export function AreaChart({
   format,
   lines,
   marks,
+  markLabel,
 }: Props) {
   const multi = !!lines?.length;
   const values = multi ? lines[0].values : single;
@@ -573,17 +575,9 @@ export function AreaChart({
       />
 
       {markLefts.map((left, index) => (
-        <div
-          key={index}
-          style={{
-            position: 'absolute',
-            top: bare ? '66%' : 0,
-            bottom: 0,
-            left,
-            borderLeft: '1px dashed color-mix(in srgb, var(--mut) 70%, transparent)',
-            pointerEvents: 'none',
-          }}
-        />
+        <div key={index} className="ui-chart-mark" data-bare={bare || undefined} style={{ left }}>
+          {markLabel ? <span>{markLabel}</span> : null}
+        </div>
       ))}
 
       {/* the selected span — in the colour of the line it is measuring */}

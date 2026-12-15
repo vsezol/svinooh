@@ -832,3 +832,40 @@ button.ui-tag[data-variant='soft']:not(:disabled):hover {
   margin-top: 5px;
   white-space: nowrap;
 }
+
+.ui-chart-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 0;
+  pointer-events: none;
+}
+
+.ui-chart-mark[data-bare] {
+  top: calc(66% - 18px);
+}
+
+.ui-chart-mark::after {
+  content: '';
+  flex: 1;
+  border-left: 1px dashed color-mix(in srgb, var(--mut) 70%, transparent);
+}
+
+.ui-chart-mark > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--mut);
+  border-radius: var(--r-full);
+  background: var(--surf);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+}

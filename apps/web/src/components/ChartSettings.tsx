@@ -101,7 +101,7 @@ export function ChartSettings({
         <Setting
           name="Cumulative rewards"
           badge={<Tag size="xs">BETA</Tag>}
-          note="Everything earned over the history you can see, claimed or not. An estimate: a sharp drop in rewards is read as a claim"
+          note="Adds a chart of everything earned over the period, claimed or not. An estimate: a sharp drop in rewards is read as a claim"
           on={cumulativeRewards}
           onChange={onCumulativeRewards}
         />
