@@ -37,7 +37,7 @@ import { detectChain, normalizeAddress, RESERVED_SLUGS, setting, slugifyName, wo
 import { PremiumService } from '../billing/premium.service';
 import { ScanRequests } from '../wallet/scan-requests.service';
 import { positionKey } from '../wallet/sync/wallet-state';
-import { claimedTotalAt, type StoredClaim } from './claimed-total';
+import { claimedTotalAt, claimsWithinReach, type StoredClaim } from './claimed-total';
 import { positionSeries } from './position-history';
 import { poolReturns, type PoolReading } from './pool-returns';
 
@@ -1047,7 +1047,7 @@ export class PortfolioService {
       if (readings.length) byAddress.set(`${chain}:${address}`, readings);
     }
     if (!byAddress.size) return [];
-    const claimsByAddress = await this.rewardClaims(pairs);
+    const claimsByAddress = await this.rewardClaims(pairs, notBefore);
 
     // What each wallet was worth just before the window opened. Two jobs: it
     // tells the smoothing what level the series arrives at, and it stands in
@@ -1144,6 +1144,7 @@ export class PortfolioService {
 
   private async rewardClaims(
     pairs: Array<{ chain: string; address: string }>,
+    notBefore: Date | null,
   ): Promise<Map<string, StoredClaim[]>> {
     const claims = await this.prisma.rewardClaim.findMany({
       where: { OR: pairs.map(({ chain, address }) => ({ chain, address })) },
@@ -1154,6 +1155,7 @@ export class PortfolioService {
       const id = `${claim.chain}:${claim.address}`;
       byAddress.set(id, [...(byAddress.get(id) ?? []), claim]);
     }
+    for (const [id, all] of byAddress) byAddress.set(id, claimsWithinReach(all, notBefore));
     return byAddress;
   }
 
@@ -1326,7 +1328,7 @@ export class PortfolioService {
     const { bucket } = RANGES[range];
     const since = laterOf(windowStart(range), notBefore);
 
-    const claims = (await this.rewardClaims([{ chain, address }])).get(`${chain}:${address}`) ?? [];
+    const claims = (await this.rewardClaims([{ chain, address }], notBefore)).get(`${chain}:${address}`) ?? [];
 
     let raw: Sample[];
     if (!bucket) {

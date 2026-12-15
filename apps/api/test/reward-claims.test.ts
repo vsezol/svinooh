@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { claimedTotalAt } from '../src/portfolio/claimed-total';
+import { claimedTotalAt, claimsWithinReach } from '../src/portfolio/claimed-total';
 import { isRewardClaim, rewardsCameBack } from '../src/wallet/sync/reward-claims';
 
 test('a sharp drop is a claim, whole or partial', () => {
@@ -51,5 +51,20 @@ test('a failed scan counts only while it lasts, so the total stays level', () =>
   assert.deepEqual(
     claimable.map((usd, i) => usd + claimed[i]),
     [300, 300, 300, 301],
+  );
+});
+
+test('the free plan does not count claims from before its history starts', () => {
+  const claims = [at(2, 20), at(10, 30), at(12, 40)];
+  assert.deepEqual(claimedTotalAt([10, 12], claimsWithinReach(claims, new Date(10))), [30, 70]);
+  assert.deepEqual(claimedTotalAt([10, 12], claimsWithinReach(claims, null)), [50, 90]);
+});
+
+test('a failed scan across the start of the free history still keeps the total level', () => {
+  const claimable = [90, 301];
+  const claimed = claimedTotalAt([10, 11], claimsWithinReach([at(9, 210, 11)], new Date(10)));
+  assert.deepEqual(
+    claimable.map((usd, i) => usd + claimed[i]),
+    [300, 301],
   );
 });

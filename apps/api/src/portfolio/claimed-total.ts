@@ -4,6 +4,11 @@ export interface StoredClaim {
   returnedAt: Date | null;
 }
 
+export function claimsWithinReach(claims: StoredClaim[], notBefore: Date | null): StoredClaim[] {
+  if (!notBefore) return claims;
+  return claims.filter(({ createdAt, returnedAt }) => createdAt >= notBefore || returnedAt !== null);
+}
+
 export function claimedTotalAt(times: number[], claims: StoredClaim[]): number[] {
   const changes = claims
     .flatMap(({ amountUsd, createdAt, returnedAt }) => [
