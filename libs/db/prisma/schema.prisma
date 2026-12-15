@@ -516,6 +516,18 @@ model AddressSnapshot {
   @@index([chain, address, createdAt])
 }
 
+model RewardClaim {
+  id                 String    @id @default(cuid())
+  chain              String
+  address            String
+  amountUsd          Float
+  claimableBeforeUsd Float
+  createdAt          DateTime
+  returnedAt         DateTime?
+
+  @@unique([chain, address, createdAt])
+}
+
 model PositionSnapshot {
   id        String   @id @default(cuid())
   chain     String

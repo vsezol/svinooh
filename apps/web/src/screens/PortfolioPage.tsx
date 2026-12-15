@@ -13,7 +13,7 @@ import { useDeposits } from '../components/agent/useDeposits';
 import { AnimatedUsd } from '../components/AnimatedUsd';
 import { AlertSettings } from '../components/AlertSettings';
 import { AreaChart } from '../components/AreaChart';
-import { ChartSettings, useSyncCursor } from '../components/ChartSettings';
+import { ChartSettings, useChartSetting } from '../components/ChartSettings';
 import { AuthModal } from '../components/AuthModal';
 import { ClaimModal } from '../components/ClaimModal';
 import { DeletePortfolio } from '../components/DeletePortfolio';
@@ -43,11 +43,13 @@ import {
   cachedHistory,
   EMPTY_HISTORY,
   loadHistory,
+  periodChange,
   prefetchHistory,
+  type Change,
   type History,
 } from '../lib/history';
 import { AGENT_ENABLED, AGENT_URL } from '../lib/agent';
-import { PERIODS, WINDOW_MS } from '../lib/ranges';
+import { PERIODS } from '../lib/ranges';
 
 /**
  * The admin panel, fetched only when an admin opens its tab.
@@ -68,12 +70,6 @@ const AdminPanel = dynamic(() => import('../components/admin/AdminPanel'), {
 });
 
 /** What the window moved by, in money and in percent: "+$432 (+0.51%)" */
-interface Change {
-  chg: number;
-  pct: number;
-  up: boolean;
-}
-
 const changeLabel = (change: Change): string =>
   (change.up ? '+' : '−') +
   fmtUsd(Math.abs(change.chg), 0) +
@@ -271,7 +267,8 @@ export function PortfolioPage({ slug: routeSlug }: { slug: string }) {
   const [scope, setScope] = useState<string>('all');
   const [period, setPeriod] = useState<HistoryRange>('24h');
   /** Whether pointing at a moment on one chart reads it on the others — see ChartSettings */
-  const [syncCursor, setSyncCursor] = useSyncCursor();
+  const [syncCursor, setSyncCursor] = useChartSetting('syncCursor', true);
+  const [cumulativeRewards, setCumulativeRewards] = useChartSetting('cumulativeRewards', false);
   const [hideSmall, setHideSmall] = useState(false);
   // The saved preference, applied once per portfolio load. Seeding rather than
   // deriving keeps a toggle made just now from being undone by a reload that
@@ -375,18 +372,7 @@ export function PortfolioPage({ slug: routeSlug }: { slug: string }) {
   // inside the chosen window, not at the oldest one that came with it. Scrolling
   // the chart does not move it — "+0.42% · 24H" means the last 24 hours wherever
   // you have wandered off to.
-  const change = useMemo(() => {
-    if (!history || history.data.total.values.length < 2) return null;
-    const { values, times } = history.data.total;
-    const window = WINDOW_MS[history.period];
-    const opens = window === null ? -Infinity : times[times.length - 1] - window;
-    const at = times.findIndex((t) => t >= opens);
-    const first = values[at < 0 || at > values.length - 2 ? 0 : at];
-    const last = values[values.length - 1];
-    const chg = last - first;
-    const pct = first ? (chg / first) * 100 : 0;
-    return { chg, pct, up: chg >= 0 };
-  }, [history]);
+  const change = useMemo(() => (history ? periodChange(history.data.total, history.period) : null), [history]);
 
   // Above the loading states, where the hooks all have to be: the strip only
   // needs which tab is open, which is state rather than anything fetched
@@ -967,7 +953,12 @@ export function PortfolioPage({ slug: routeSlug }: { slug: string }) {
                           onChange={setPeriod}
                         />
                       </div>
-                      <ChartSettings syncCursor={syncCursor} onSyncCursor={setSyncCursor} />
+                      <ChartSettings
+                        syncCursor={syncCursor}
+                        onSyncCursor={setSyncCursor}
+                        cumulativeRewards={cumulativeRewards}
+                        onCumulativeRewards={setCumulativeRewards}
+                      />
                     </div>
                   </div>
 
@@ -986,7 +977,9 @@ export function PortfolioPage({ slug: routeSlug }: { slug: string }) {
                 rewards={rewards}
                 debt={debt}
                 claimableSeries={history?.data.claimable ?? EMPTY_HISTORY.claimable}
+                claimedSeries={history?.data.claimed ?? EMPTY_HISTORY.claimed}
                 debtSeries={history?.data.debt ?? EMPTY_HISTORY.debt}
+                cumulativeRewards={cumulativeRewards}
                 period={drawn}
               />
             </ChartSync>

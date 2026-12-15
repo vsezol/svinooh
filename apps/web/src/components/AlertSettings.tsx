@@ -130,7 +130,7 @@ function WalletCard({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-4)', flexWrap: 'wrap' }}>
             <span style={{ fontWeight: 'var(--fw-bold)', fontSize: 'var(--fs-lead)' }}>{name}</span>
-            <Tag variant="outline" size="sm" style={{ height: 20, padding: '0 var(--sp-4)' }}>
+            <Tag variant="outline" size="xs">
               {wallet.chain}
             </Tag>
           </div>

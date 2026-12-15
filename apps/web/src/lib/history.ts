@@ -1,5 +1,6 @@
 import type { HistoryDto, HistoryPointDto, HistoryRange } from '@svinooh/shared';
 import { api, whenNetworkIdle } from './api';
+import { WINDOW_MS } from './ranges';
 
 /** A line ready to be drawn: values and the moments they were read at */
 export interface Series {
@@ -38,14 +39,36 @@ export function seriesOf(
   return { values, times };
 }
 
-/** The three lines one request answers with, for one scope and one period */
+export interface Change {
+  chg: number;
+  pct: number;
+  up: boolean;
+}
+
+export function periodChange({ values, times }: Series, period: HistoryRange): Change | null {
+  if (values.length < 2) return null;
+  const window = WINDOW_MS[period];
+  const opens = window === null ? -Infinity : times[times.length - 1] - window;
+  const at = times.findIndex((t) => t >= opens);
+  const first = values[at < 0 || at > values.length - 2 ? 0 : at];
+  const chg = values[values.length - 1] - first;
+  return { chg, pct: first ? (chg / first) * 100 : 0, up: chg >= 0 };
+}
+
+/** What one request answers with, for one scope and one period */
 export interface History {
   total: Series;
   claimable: Series;
+  claimed: Series;
   debt: Series;
 }
 
-export const EMPTY_HISTORY: History = { total: EMPTY_SERIES, claimable: EMPTY_SERIES, debt: EMPTY_SERIES };
+export const EMPTY_HISTORY: History = {
+  total: EMPTY_SERIES,
+  claimable: EMPTY_SERIES,
+  claimed: EMPTY_SERIES,
+  debt: EMPTY_SERIES,
+};
 
 /**
  * Every period that has been fetched, for as long as the tab is open.
@@ -132,6 +155,7 @@ export function loadHistory(
       const data: History = {
         total: seriesOf(h.points, (p) => p.usd),
         claimable: seriesOf(h.points, (p) => p.claimableUsd),
+        claimed: seriesOf(h.points, (p) => p.claimedUsd),
         debt: seriesOf(h.points, (p) => p.debtUsd),
       };
       keep(key, { stamp, data });

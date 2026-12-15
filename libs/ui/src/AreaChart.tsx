@@ -60,6 +60,7 @@ interface Props {
   tone?: 'accent' | 'muted';
   format?: (value: number) => string;
   lines?: ReadonlyArray<ChartLine>;
+  marks?: number[];
 }
 
 export interface ChartLine {
@@ -151,6 +152,7 @@ export function AreaChart({
   tone = 'accent',
   format,
   lines,
+  marks,
 }: Props) {
   const multi = !!lines?.length;
   const values = multi ? lines[0].values : single;
@@ -178,6 +180,7 @@ export function AreaChart({
   const [selection, setSelection] = useState<Selection | null>(null);
   /** Where the selected span currently falls on screen — see the effect that keeps it there */
   const [band, setBand] = useState<{ left: number; width: number } | null>(null);
+  const [markLefts, setMarkLefts] = useState<number[]>([]);
   /** The stretch of time on screen, in ms — what the labels underneath report */
   const [shown, setShown] = useState<{ from: number; to: number } | null>(null);
 
@@ -425,6 +428,24 @@ export function AreaChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection]);
 
+  const marksKey = marks?.join() ?? '';
+  useEffect(() => {
+    const scale = chart.current?.timeScale();
+    if (!scale || !marksKey) {
+      setMarkLefts([]);
+      return;
+    }
+    const place = () => setMarkLefts(marks!.map((time) => xAt(times.indexOf(time))));
+    place();
+    scale.subscribeVisibleLogicalRangeChange(place);
+    scale.subscribeSizeChange(place);
+    return () => {
+      scale.unsubscribeVisibleLogicalRangeChange(place);
+      scale.unsubscribeSizeChange(place);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marksKey, fingerprint, period]);
+
   /**
    * Both gestures, on one event model.
    *
@@ -550,6 +571,20 @@ export function AreaChart({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       />
+
+      {markLefts.map((left, index) => (
+        <div
+          key={index}
+          style={{
+            position: 'absolute',
+            top: bare ? '66%' : 0,
+            bottom: 0,
+            left,
+            borderLeft: '1px dashed color-mix(in srgb, var(--mut) 70%, transparent)',
+            pointerEvents: 'none',
+          }}
+        />
+      ))}
 
       {/* the selected span — in the colour of the line it is measuring */}
       {band ? (

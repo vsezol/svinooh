@@ -37,6 +37,7 @@ import { detectChain, normalizeAddress, RESERVED_SLUGS, setting, slugifyName, wo
 import { PremiumService } from '../billing/premium.service';
 import { ScanRequests } from '../wallet/scan-requests.service';
 import { positionKey } from '../wallet/sync/wallet-state';
+import { claimedTotalAt, claimsWithinReach, type StoredClaim } from './claimed-total';
 import { positionSeries } from './position-history';
 import { poolReturns, type PoolReading } from './pool-returns';
 
@@ -217,6 +218,7 @@ interface Sample {
   usd: number;
   /** What could be collected and what was owed — null until either was recorded */
   claimable: number | null;
+  claimed: number;
   debt: number | null;
 }
 
@@ -252,6 +254,7 @@ const toPoints = (samples: Sample[]): HistoryPointDto[] =>
     t: new Date(s.t).toISOString(),
     usd: s.usd,
     claimableUsd: s.claimable,
+    claimedUsd: s.claimable === null ? null : round2(s.claimed),
     debtUsd: s.debt,
   }));
 
@@ -1044,6 +1047,7 @@ export class PortfolioService {
       if (readings.length) byAddress.set(`${chain}:${address}`, readings);
     }
     if (!byAddress.size) return [];
+    const claimsByAddress = await this.rewardClaims(pairs, notBefore);
 
     // What each wallet was worth just before the window opened. Two jobs: it
     // tells the smoothing what level the series arrives at, and it stands in
@@ -1060,18 +1064,28 @@ export class PortfolioService {
     // window is only recorded for the total.
     const baseClaimable = new Map<string, number | null>();
     const baseDebt = new Map<string, number | null>();
+    const baseClaimed = new Map<string, number>();
+    for (const [id, claims] of claimsByAddress) {
+      baseClaimed.set(id, claimedTotalAt([Date.now()], claims)[0]);
+    }
     const events: Array<{
       t: number;
       id: string;
       v: number;
       claimable: number | null;
+      claimed: number;
       debt: number | null;
     }> = [];
     for (const [id, series] of byAddress) {
       const smooth = smoothSeries(series, prior.get(id));
+      const claimed = claimedTotalAt(
+        series.map((reading) => reading.t),
+        claimsByAddress.get(id) ?? [],
+      );
       baseline.set(id, smooth[0].v);
       baseClaimable.set(id, series[0].claimable);
       baseDebt.set(id, series[0].debt);
+      baseClaimed.set(id, claimed[0]);
       // Only the total is smoothed. The glitch test holds a drop that recovers
       // to where it was, which is exactly what these two do not do: claiming
       // takes the claimable to zero and it stays there, and repaying does the
@@ -1083,6 +1097,7 @@ export class PortfolioService {
           id,
           v: smooth[i].v,
           claimable: series[i].claimable,
+          claimed: claimed[i],
           debt: series[i].debt,
         });
       }
@@ -1094,11 +1109,13 @@ export class PortfolioService {
     events.sort((a, b) => a.t - b.t);
     const current = new Map<string, number>(baseline);
     const claimable = new Map<string, number | null>(baseClaimable);
+    const claimed = new Map<string, number>(baseClaimed);
     const debt = new Map<string, number | null>(baseDebt);
     const raw: Sample[] = [];
     for (const e of events) {
       current.set(e.id, e.v);
       claimable.set(e.id, e.claimable);
+      claimed.set(e.id, e.claimed);
       debt.set(e.id, e.debt);
       let sum = 0;
       for (const v of current.values()) sum += v;
@@ -1110,6 +1127,7 @@ export class PortfolioService {
         // owing less than it does, which is the one direction that must not
         // happen by accident.
         claimable: totalOf(claimable),
+        claimed: totalOf(claimed) ?? 0,
         debt: totalOf(debt),
       });
     }
@@ -1122,6 +1140,23 @@ export class PortfolioService {
     const grid = toTimeGrid(raw, GRID_STEP_MS[range]);
     const cap = RANGES[range].windowMs === null ? 220 : POINTS_PER_WINDOW * SCREENS;
     return toPoints(downsample(grid, cap));
+  }
+
+  private async rewardClaims(
+    pairs: Array<{ chain: string; address: string }>,
+    notBefore: Date | null,
+  ): Promise<Map<string, StoredClaim[]>> {
+    const claims = await this.prisma.rewardClaim.findMany({
+      where: { OR: pairs.map(({ chain, address }) => ({ chain, address })) },
+      select: { chain: true, address: true, amountUsd: true, createdAt: true, returnedAt: true },
+    });
+    const byAddress = new Map<string, StoredClaim[]>();
+    for (const claim of claims) {
+      const id = `${claim.chain}:${claim.address}`;
+      byAddress.set(id, [...(byAddress.get(id) ?? []), claim]);
+    }
+    for (const [id, all] of byAddress) byAddress.set(id, claimsWithinReach(all, notBefore));
+    return byAddress;
   }
 
   /**
@@ -1293,6 +1328,8 @@ export class PortfolioService {
     const { bucket } = RANGES[range];
     const since = laterOf(windowStart(range), notBefore);
 
+    const claims = (await this.rewardClaims([{ chain, address }], notBefore)).get(`${chain}:${address}`) ?? [];
+
     let raw: Sample[];
     if (!bucket) {
       const rows = await this.prisma.addressSnapshot.findMany({
@@ -1300,10 +1337,15 @@ export class PortfolioService {
         orderBy: { createdAt: 'asc' },
         select: { createdAt: true, totalUsd: true, claimableUsd: true, debtUsd: true },
       });
-      raw = rows.map((row) => ({
+      const claimed = claimedTotalAt(
+        rows.map((row) => row.createdAt.getTime()),
+        claims,
+      );
+      raw = rows.map((row, i) => ({
         t: row.createdAt.getTime(),
         usd: round2(row.totalUsd),
         claimable: nullableRound(row.claimableUsd),
+        claimed: claimed[i],
         debt: nullableRound(row.debtUsd),
       }));
     } else {
@@ -1315,7 +1357,7 @@ export class PortfolioService {
       >(Prisma.sql`
         SELECT date_bin(${bucket}::interval, "createdAt", TIMESTAMP '2020-01-01') AS bucket,
                AVG("totalUsd")::float8 AS usd,
-               AVG("claimableUsd")::float8 AS claimable,
+               (array_agg("claimableUsd" ORDER BY "createdAt" DESC))[1] AS claimable,
                AVG("debtUsd")::float8 AS debt
         FROM "AddressSnapshot"
         WHERE "chain" = ${chain} AND "address" = ${address}
@@ -1323,10 +1365,15 @@ export class PortfolioService {
         GROUP BY bucket
         ORDER BY bucket ASC
       `);
-      raw = rows.map((row) => ({
+      const claimed = claimedTotalAt(
+        rows.map((row) => row.bucket.getTime() + GRID_STEP_MS[range] - 1),
+        claims,
+      );
+      raw = rows.map((row, i) => ({
         t: row.bucket.getTime(),
         usd: round2(Number(row.usd)),
         claimable: nullableRound(row.claimable),
+        claimed: claimed[i],
         debt: nullableRound(row.debt),
       }));
     }

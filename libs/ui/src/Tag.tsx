@@ -4,7 +4,7 @@ export type TagVariant = 'outline' | 'soft' | 'bare';
 
 interface Shared {
   variant?: TagVariant;
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
   /** Chosen. `neutral` is a change of view, `accent` a filter switched on. */
   active?: boolean;
   tone?: 'neutral' | 'accent';
